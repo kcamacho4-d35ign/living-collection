@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A Living Collection</title>
+<style>
+html,body{margin:0;overflow:hidden;background:#18090a}
+iframe{position:absolute;left:50%;top:50%;border:0;transform-origin:center}
+</style>
+<iframe title="A Living Collection" allow="clipboard-write; web-share"></iframe>
+<script>
+const params=new URLSearchParams(location.search),mobile=params.get('device')==='mobile',frame=document.querySelector('iframe')
+function fit(){
+ const w=mobile?Math.min(innerWidth,402):Math.max(innerWidth,1440)
+ const h=mobile?(innerWidth<=450?innerHeight:874):Math.max(innerHeight,900)
+ frame.width=w
+ frame.height=h
+ frame.style.transform='translate(-50%,-50%) scale('+Math.min(1,innerWidth/w,innerHeight/h)+')'
+}
+fit()
+addEventListener('resize',fit)
+frame.src=params.get('side')==='receiver'?'./?demo=receive':'./?demo=send#loop'
+</script></html>

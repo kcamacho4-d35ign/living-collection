@@ -288,7 +288,8 @@ ENTER.letter=()=>{id('rd').className='in'+(S.hand||!S.msg?' hand':'');id('rd').i
 
 
 
-const incoming=location.hash.startsWith('#letter/')?location.hash.split('/'):null
+const demo=new URLSearchParams(location.search).get('demo')==='receive'&&!location.hash
+const incoming=demo?['demo','sample-poppy']:location.hash.startsWith('#letter/')?location.hash.split('/'):null
 let outgoing='',start=0
 const encode=b=>btoa(String.fromCharCode(...b)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')
 const decode=s=>Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0))
@@ -366,6 +367,7 @@ async function receive(){
  }catch{b.hidden=false;b.disabled=false;id('problem').textContent='Couldn’t open this letter. Make sure you have the entire link.'}
 }
 function saveStamp(){
+ if(demo)return
  const list=stamps()
  if(!list.some(x=>x.id===incoming[1])){
  try{localStorage.setItem(historyKey,JSON.stringify([{f:S.f,time:Date.now(),id:incoming[1]},...list]));say('Stamp saved to My flowers')}catch{say('This browser could not save the stamp')}
@@ -386,6 +388,10 @@ function tickTime(){
 setInterval(tickTime,1000);document.addEventListener('visibilitychange',tickTime)
 id('open').onclick=receive
 addEventListener('hashchange',()=>location.reload())
-if(incoming){go('text',false);receive()}
+if(demo){
+ start=Date.now()
+ Object.assign(S,{f:11,from:'Mia',to:'Kyla',dear:'Kyla',msg:'I saw these on my walk and thought of you.\n\nCoffee on Sunday?',at:0})
+ go('envelope',false)
+}else if(incoming){go('text',false);receive()}
 else{grid();loop.classList.add('spill');lay(true);setTimeout(()=>loop.classList.remove('spill'),2200);wake();if(location.hash==='#grid')mode('grid');else if(location.hash==='#flowers')go('flowers',false)}
 }
