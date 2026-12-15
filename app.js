@@ -58,7 +58,7 @@ function lay(first){const c=C(),W=loop.clientWidth,H=loop.clientHeight,i0=Math.f
 function tick(){raf=0;if(S.now!=='home'||S.mode!=='loop')return;if(!P){if(!touched&&!calm){vx=.35;vy=.18}ox+=vx;oy+=vy;if(touched){vx*=.95;vy*=.95}}if(Math.abs(vx)+Math.abs(vy)>.02||P){lay();}if(P||Math.abs(vx)+Math.abs(vy)>.02)raf=requestAnimationFrame(tick)}
 const wake=()=>{raf||(raf=requestAnimationFrame(tick))};
 let P=null,dragged=false;const touch=()=>{if(!touched){touched=true;vx=vy=0;setTimeout(()=>id('hint').style.opacity=0,900)}};
-// Short overlapping sweeps and irregular creases, triggered only by deliberate movement.
+// Short overlapping sweeps and irregular creases, for the opening and paper movement.
 const sound=id('sound')
 let audio,master,noise,enabled=true,lastSweep=-Infinity
 try{enabled=localStorage.getItem('paper-audio')!=='off'}catch{}
@@ -68,16 +68,29 @@ function soundState(){
  if(master)master.gain.setTargetAtTime(enabled ? .52 : 0,audio.currentTime,.012)
 }
 soundState()
-let pendingSwipe=0
+let pendingSwipe=0,openingPending=enabled
+function playOpening(){
+ if(!openingPending||!enabled||document.hidden||!noise||audio?.state!=='running')return
+ openingPending=false
+ pendingSwipe=0
+ rustle(.75,true)
+}
+function startPaper(gesture=false){
+ if(!enabled||document.hidden)return
+ armPaper(gesture)
+ playOpening()
+}
 function armPaper(gesture=false){
  if(!enabled)return
  try{
-  if(!audio){
+  if(!audio||audio.state==='closed'){
+   lastSweep=-Infinity
    const Context=window.AudioContext||window.webkitAudioContext
    if(!Context){sound.hidden=true;return}
    audio=new Context()
    master=audio.createGain();master.connect(audio.destination);soundState()
    audio.addEventListener('statechange',()=>{
+    playOpening()
     if(audio.state==='running'&&pendingSwipe>performance.now()){
      pendingSwipe=0
      rustle(.65)
@@ -88,19 +101,23 @@ function armPaper(gesture=false){
    for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
   }
   if(audio.state!=='running'){
-   audio.resume().catch(()=>{})
+   audio.resume().then(playOpening).catch(()=>{})
    if(gesture){
     const unlock=audio.createBufferSource()
     unlock.buffer=audio.createBuffer(1,1,audio.sampleRate)
     unlock.connect(master);unlock.start()
    }
   }
- }catch{sound.hidden=true;enabled=false}
+ }catch{
+  // A fresh user gesture may succeed even when startup failed.
+  if(!noise){audio=null;master=null}
+ }
 }
-function rustle(speed){
- if(!enabled||!noise||S.now!=='home'||S.mode!=='loop'||speed<.025||document.hidden)return
+function rustle(speed,opening=false){
+ if(!enabled||!noise||(!opening&&(S.now!=='home'||S.mode!=='loop'))||speed<.025||document.hidden)return
  if(audio.state!=='running'){pendingSwipe=performance.now()+550;return}
  pendingSwipe=0
+ openingPending=false
  const now=audio.currentTime,v=Math.min(1,Math.sqrt(speed/2))
  if(now-lastSweep<.145-.063*v)return
  lastSweep=now
@@ -126,18 +143,21 @@ function rustle(speed){
 sound.addEventListener('click',()=>{
  enabled=!enabled;soundState()
  try{localStorage.setItem('paper-audio',enabled?'on':'off')}catch{}
- if(enabled){armPaper(true);rustle(.65)}else pendingSwipe=0
+ openingPending=enabled
+ pendingSwipe=0
+ if(enabled)startPaper(true)
 })
-// Retry at finger lift on browsers that defer audio until touchend.
-for(const event of ['touchstart','touchend']){
- loop.addEventListener(event,e=>{
-  if(e.target.closest('#sound'))return
-  armPaper(true)
-  if(event==='touchend'&&dragged&&pendingSwipe>0)rustle(.65)
- },{passive:true})
+// Some browsers grant audio only on release. Listen across all views.
+for(const event of ['pointerdown','pointerup','touchstart','touchend','keydown','click']){
+ document.addEventListener(event,e=>{
+  if(e.target.closest?.('#sound')||e.repeat||e.metaKey||e.ctrlKey||e.altKey)return
+  if(openingPending||audio?.state!=='running')startPaper(true)
+ },{capture:true,passive:true})
 }
+document.addEventListener('visibilitychange',()=>startPaper())
+addEventListener('pageshow',()=>startPaper())
 
-loop.addEventListener('pointerdown',e=>{if(e.button||e.target.closest('#sound'))return;armPaper(true);P={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,t:e.timeStamp,id:e.pointerId};dragged=false;vx=vy=0;wake()});
+loop.addEventListener('pointerdown',e=>{if(e.button||e.target.closest('#sound'))return;P={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,t:e.timeStamp,id:e.pointerId};dragged=false;vx=vy=0;wake()});
 addEventListener('pointermove',e=>{if(!P||e.pointerId!==P.id)return;if(!dragged&&Math.hypot(e.clientX-P.sx,e.clientY-P.sy)<7)return;if(!dragged){dragged=true;touch();loop.classList.add('drag')}const dx=P.x-e.clientX,dy=P.y-e.clientY;ox+=dx;oy+=dy;const dt=Math.max(8,e.timeStamp-P.t);rustle(Math.hypot(dx,dy)/dt);vx=vx*.4+dx/dt*16*.6;vy=vy*.4+dy/dt*16*.6;P.x=e.clientX;P.y=e.clientY;P.t=e.timeStamp});
 const up=e=>{if(!P||e.pointerId!==P.id)return;if(e.timeStamp-P.t>90)vx=vy=0;P=null;loop.classList.remove('drag');wake()};addEventListener('pointerup',up);addEventListener('pointercancel',up);
 loop.addEventListener('wheel',e=>{e.preventDefault();armPaper();rustle(Math.hypot(e.deltaX,e.deltaY)/24);touch();vx=vy=0;ox+=e.shiftKey?e.deltaY:e.deltaX;oy+=e.shiftKey?0:e.deltaY;lay()},{passive:false});
@@ -394,4 +414,5 @@ if(demo){
  go('envelope',false)
 }else if(incoming){go('text',false);receive()}
 else{grid();loop.classList.add('spill');lay(true);setTimeout(()=>loop.classList.remove('spill'),2200);wake();if(location.hash==='#grid')mode('grid');else if(location.hash==='#flowers')go('flowers',false)}
+startPaper()
 }
