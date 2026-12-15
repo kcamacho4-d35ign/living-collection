@@ -3,18 +3,44 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>A Living Collection</title>
 <style>
-html,body{margin:0;overflow:hidden;background:#18090a}
-iframe{position:absolute;left:50%;top:50%;border:0;transform-origin:center}
+*{box-sizing:border-box}
+html,body{margin:0;overflow:hidden;background:#18090a;width:100%;height:100%}
+body.mock{background:radial-gradient(ellipse at 35% 16%,#fffdf775,transparent 75%),linear-gradient(120deg,#efeae2,#d9cfc5)}
+.mock:before{content:"";position:absolute;inset:0;background:url(a/paper.webp) center/cover;opacity:.33;mix-blend-mode:multiply}
+main{position:absolute;left:50%;top:50%;transform-origin:center}
+iframe{display:block;border:0}
+.hardware{display:none}
+.mock main{width:434px;height:906px;padding:6px;border-radius:76px;background:linear-gradient(110deg,#403a36,#f6f1ea 8%,#807a73 32%,#d6cfc7 65%,#635d58 90%,#efeae5);box-shadow:0 0 0 1px #524c47,inset 0 0 0 2px #eee8e0,inset 0 0 0 3px #6b655f,0 38px 65px -22px #2d1c1680,0 10px 17px -6px #301b1640}
+.mock .bezel{background:#080808;border-radius:70px;padding:10px;box-shadow:0 0 0 1px #151515}
+.mock .glass{border-radius:60px;overflow:hidden;background:#1b0407;color:#fff9f1;isolation:isolate}
+.mock .hardware{display:block;pointer-events:none}
+.mock .status{height:54px;position:relative;font:600 17px/54px -apple-system,BlinkMacSystemFont,Arial,sans-serif;padding-left:53px}
+.status:before{content:"";position:absolute;top:11px;left:50%;transform:translateX(-50%);background:#030303;border-radius:22px;width:123px;height:36px}
+.status:after{content:"";position:absolute;top:23px;left:239px;width:12px;height:12px;border-radius:50%;background:radial-gradient(circle at 65% 36%,#283353,#0a0e17 42%,#111 68%)}
+.status svg{position:absolute;right:36px;top:19px;width:76px;height:17px}
+.home{height:28px;position:relative}
+.home:after{content:"";position:absolute;bottom:9px;left:50%;transform:translateX(-50%);height:5px;width:135px;background:#faf5eb;border-radius:5px}
+.keys{position:absolute;left:-4px;top:175px;width:4px;height:36px;border-radius:3px 0 0 3px;background:linear-gradient(#514941,#ccc5bf 6%,#817c76 90%,#403c38)}
+.keys:before,.keys:after{content:"";position:absolute;top:74px;width:4px;height:70px;background:inherit;border-radius:inherit}
+.keys:before{box-shadow:0 90px #918981}
+.keys:after{left:438px;top:104px;height:110px;transform:rotate(180deg)}
 </style>
+<main><i class="hardware keys" aria-hidden="true"></i><div class="bezel"><div class="glass">
+<div aria-hidden="true" class="hardware status">9:41
+<svg viewBox="0 0 76 17" fill="currentColor"><rect x="0" y="10" width="3.5" height="5" rx="1"/><rect x="5" y="7" width="3.5" height="8" rx="1"/><rect x="10" y="4" width="3.5" height="11" rx="1"/><rect x="15" y="1" width="3.5" height="14" rx="1"/><path d="M24 5Q33 -3 42 5L40 7Q33 1 26 7ZM27.5 9Q33 4 38.5 9L36.5 11Q33 8 29.5 11ZM31 12.5Q33 10.5 35 12.5L33 15Z"/><rect x="48" y="2" width="24" height="13" rx="4" fill="none" stroke="currentColor" opacity=".65"/><rect x="50" y="4" width="20" height="9" rx="2"/><path d="M74 6q4 2.5 0 5Z"/></svg></div>
 <iframe title="A Living Collection" allow="clipboard-write; web-share"></iframe>
+<div class="hardware home" aria-hidden="true"></div></div></div></main>
 <script>
-const params=new URLSearchParams(location.search),mobile=params.get('device')==='mobile',frame=document.querySelector('iframe')
+const params=new URLSearchParams(location.search),mobile=params.get('device')==='mobile',frame=document.querySelector('iframe'),shell=document.querySelector('main')
 function fit(){
- const w=mobile?Math.min(innerWidth,402):Math.max(innerWidth,1440)
- const h=mobile?(innerWidth<=450?innerHeight:874):Math.max(innerHeight,900)
+ const mock=mobile&&innerWidth>480&&!matchMedia('(pointer:coarse) and (max-height:480px)').matches
+ document.body.classList.toggle('mock',mock)
+ const w=mobile?(mock?402:innerWidth):Math.max(innerWidth,1440)
+ const h=mobile?(mock?792:innerHeight):Math.max(innerHeight,900)
  frame.width=w
  frame.height=h
- frame.style.transform='translate(-50%,-50%) scale('+Math.min(1,innerWidth/w,innerHeight/h)+')'
+ const scale=mock?Math.min(1.35,innerWidth*.88/434,innerHeight*.91/906):Math.min(1,innerWidth/w,innerHeight/h)
+ shell.style.transform='translate(-50%,-50%) scale('+scale+')'
 }
 fit()
 addEventListener('resize',fit)
