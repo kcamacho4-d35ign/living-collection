@@ -68,7 +68,15 @@ const relay=()=>{for(const e of live.values())e.remove();live.clear();spare=[];l
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{relay();wake()},150)});
 
 /* homepage: grid */
-function grid(){id('cells').innerHTML=[...DECK].sort((a,b)=>NAMES[a-1].localeCompare(NAMES[b-1])).map(f=>`<button data-f="${f}">${thumb(f,1)}${esc(NAMES[f-1])}</button>`).join('');
+function shuffledGrid(deck){
+  const order=[...deck];
+  for(let i=order.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [order[i],order[j]]=[order[j],order[i]];
+  }
+  return order;
+}
+function grid(){id('cells').innerHTML=shuffledGrid(DECK).map(f=>`<button data-f="${f}">${thumb(f,1)}${esc(NAMES[f-1])}</button>`).join('');
   id('tray').innerHTML=DECK.map(f=>`<button data-f="${f}" aria-pressed="false" aria-label="${esc(NAMES[f-1])}" title="${esc(NAMES[f-1])}">${thumb(f,1)}</button>`).join('')}
 id('cells').addEventListener('click',e=>{const b=e.target.closest('button');b&&choose(+b.dataset.f,b.firstChild)});
 id('q').addEventListener('input',e=>{const q=e.target.value.trim().toLowerCase();let n=0;for(const b of id('cells').children){const s=b.textContent.toLowerCase().includes(q);b.hidden=!s;n+=s}id('none').hidden=n>0});
