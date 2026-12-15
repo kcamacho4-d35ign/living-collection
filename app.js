@@ -68,7 +68,8 @@ function soundState(){
  if(master)master.gain.setTargetAtTime(enabled ? .52 : 0,audio.currentTime,.012)
 }
 soundState()
-function armPaper(){
+let pendingSwipe=0
+function armPaper(gesture=false){
  if(!enabled)return
  try{
   if(!audio){
@@ -76,15 +77,30 @@ function armPaper(){
    if(!Context){sound.hidden=true;return}
    audio=new Context()
    master=audio.createGain();master.connect(audio.destination);soundState()
+   audio.addEventListener('statechange',()=>{
+    if(audio.state==='running'&&pendingSwipe>performance.now()){
+     pendingSwipe=0
+     rustle(.65)
+    }
+   })
    noise=audio.createBuffer(1,audio.sampleRate,audio.sampleRate)
    const data=noise.getChannelData(0)
    for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
   }
-  if(audio.state!=='running')audio.resume().catch(()=>{})
+  if(audio.state!=='running'){
+   audio.resume().catch(()=>{})
+   if(gesture){
+    const unlock=audio.createBufferSource()
+    unlock.buffer=audio.createBuffer(1,1,audio.sampleRate)
+    unlock.connect(master);unlock.start()
+   }
+  }
  }catch{sound.hidden=true;enabled=false}
 }
 function rustle(speed){
- if(!enabled||!noise||audio.state!=="running"||S.now!=='home'||S.mode!=='loop'||speed<.025||document.hidden)return
+ if(!enabled||!noise||S.now!=='home'||S.mode!=='loop'||speed<.025||document.hidden)return
+ if(audio.state!=='running'){pendingSwipe=performance.now()+550;return}
+ pendingSwipe=0
  const now=audio.currentTime,v=Math.min(1,Math.sqrt(speed/2))
  if(now-lastSweep<.145-.063*v)return
  lastSweep=now
@@ -102,7 +118,7 @@ function rustle(speed){
   source.connect(filter).connect(gain).connect(master)
   source.start(t,random()*.65,length)
  }
- const strength=.045+.13*v
+ const strength=(.045+.13*v)*(matchMedia("(pointer: coarse)").matches?1.5:1)
  fold(0,.22+random()*.08,850+random()*550,.85,strength)
  fold(.018,.16+random()*.07,2300+random()*1100,1.2,strength*.48)
  for(let i=0;i<5;i++)fold(random()*.115,.012+random()*.04,1600+random()*3600,1.6,strength*(.2+random()*.6))
@@ -110,11 +126,18 @@ function rustle(speed){
 sound.addEventListener('click',()=>{
  enabled=!enabled;soundState()
  try{localStorage.setItem('paper-audio',enabled?'on':'off')}catch{}
- if(enabled){armPaper();rustle(.65)}
+ if(enabled){armPaper(true);rustle(.65)}else pendingSwipe=0
 })
-loop.addEventListener('touchend',armPaper,{passive:true})
+// Retry at finger lift on browsers that defer audio until touchend.
+for(const event of ['touchstart','touchend']){
+ loop.addEventListener(event,e=>{
+  if(e.target.closest('#sound'))return
+  armPaper(true)
+  if(event==='touchend'&&dragged&&pendingSwipe>0)rustle(.65)
+ },{passive:true})
+}
 
-loop.addEventListener('pointerdown',e=>{if(e.button||e.target.closest('#sound'))return;armPaper();P={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,t:e.timeStamp,id:e.pointerId};dragged=false;vx=vy=0;wake()});
+loop.addEventListener('pointerdown',e=>{if(e.button||e.target.closest('#sound'))return;armPaper(true);P={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,t:e.timeStamp,id:e.pointerId};dragged=false;vx=vy=0;wake()});
 addEventListener('pointermove',e=>{if(!P||e.pointerId!==P.id)return;if(!dragged&&Math.hypot(e.clientX-P.sx,e.clientY-P.sy)<7)return;if(!dragged){dragged=true;touch();loop.classList.add('drag')}const dx=P.x-e.clientX,dy=P.y-e.clientY;ox+=dx;oy+=dy;const dt=Math.max(8,e.timeStamp-P.t);rustle(Math.hypot(dx,dy)/dt);vx=vx*.4+dx/dt*16*.6;vy=vy*.4+dy/dt*16*.6;P.x=e.clientX;P.y=e.clientY;P.t=e.timeStamp});
 const up=e=>{if(!P||e.pointerId!==P.id)return;if(e.timeStamp-P.t>90)vx=vy=0;P=null;loop.classList.remove('drag');wake()};addEventListener('pointerup',up);addEventListener('pointercancel',up);
 loop.addEventListener('wheel',e=>{e.preventDefault();armPaper();rustle(Math.hypot(e.deltaX,e.deltaY)/24);touch();vx=vy=0;ox+=e.shiftKey?e.deltaY:e.deltaX;oy+=e.shiftKey?0:e.deltaY;lay()},{passive:false});
